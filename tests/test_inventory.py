@@ -48,3 +48,59 @@ def test_dados_invalidos_sao_rejeitados(tmp_path, monkeypatch):
     with TestClient(inventory_module.app) as client:
         response = client.post('/products', json={'name':'Invalido','price':-1,'stock':-3})
         assert response.status_code == 422
+
+def test_reserva_com_produto_duplicado_e_rejeitada(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv(
+        'DATABASE_URL_INVENTORY',
+        f'sqlite:///{tmp_path}/inventory_duplicate.db'
+    )
+
+    from inventory import app as inventory_module
+    importlib.reload(inventory_module)
+
+    with TestClient(inventory_module.app) as client:
+
+        response = client.post('/products', json={
+            'name': 'Arroz 5 kg',
+            'price': '25.00',
+            'stock': 10,
+            'min_stock': 5
+        })
+
+        assert response.status_code == 201
+        product = response.json()
+
+        reservation = {
+            'sale_id': str(uuid4()),
+            'items': [
+                {
+                    'product_id': product['id'],
+                    'quantity': 2
+                },
+                {
+                    'product_id': product['id'],
+                    'quantity': 3
+                }
+            ]
+        }
+
+        response = client.post(
+            '/reservations',
+            json=reservation
+        )
+
+        # O mesmo produto não pode aparecer duas vezes.
+        assert response.status_code == 422
+        assert response.json()['detail'] == (
+            'Produto duplicado na venda'
+        )
+
+        # A tentativa rejeitada não pode alterar o estoque.
+        stock_response = client.get(
+            f"/products/{product['id']}"
+        )
+
+        assert stock_response.status_code == 200
+        assert stock_response.json()['stock'] == 10
