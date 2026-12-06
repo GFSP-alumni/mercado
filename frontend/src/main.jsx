@@ -5,7 +5,20 @@ import './style.css';
 
 const money = (n) => Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 async function api(path,options={}) {
- const res=await fetch('/api'+path,{headers:{'Content-Type':'application/json'},...options});
+ const isSales = path.startsWith('/sales');
+ const baseUrl = isSales
+    ? import.meta.env.VITE_SALES_API_URL
+    : import.meta.env.VITE_INVENTORY_API_URL;
+ const url = baseUrl
+    ? `${baseUrl.replace(/\/$/, '')}${path}`
+    : `/api${path}`;
+ const res = await fetch(url, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
  const data=await res.json().catch(()=>({}));
  if(!res.ok) throw new Error(typeof data.detail==='string'?data.detail:'Não foi possível concluir a operação');
  return data;

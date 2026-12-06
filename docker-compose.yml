@@ -1,3 +1,4 @@
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -12,6 +13,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
       interval: 5s
       retries: 10
+
   inventory:
     build: ./services
     command: uvicorn inventory.app:app --host 0.0.0.0 --port 8000
@@ -21,10 +23,11 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "8002:8000"
+      - "8030:8000"
+
   sales:
     build: ./services
-    command: uvicorn sales.app:app --host 0.0.0.0 --port 8000
+    command: uvicorn sales.app:app --host 0.0.0.0 --port 8010
     environment:
       DATABASE_URL_SALES: ${DATABASE_URL_SALES}
       INVENTORY_URL: http://inventory:8000
@@ -34,13 +37,15 @@ services:
       inventory:
         condition: service_started
     ports:
-      - "8001:8000"
+      - "8040:8010"
+
   frontend:
     build: ./frontend
     ports:
-      - "5173:80"
+      - "8050:80"
     depends_on:
       - sales
       - inventory
+
 volumes:
   postgres_data:
