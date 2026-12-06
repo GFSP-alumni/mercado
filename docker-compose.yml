@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mvp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      retries: 10
+  inventory:
+    build: ./services
+    command: uvicorn inventory.app:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL_INVENTORY: ${DATABASE_URL_INVENTORY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8002:8000"
+  sales:
+    build: ./services
+    command: uvicorn sales.app:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL_SALES: ${DATABASE_URL_SALES}
+      INVENTORY_URL: http://inventory:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      inventory:
+        condition: service_started
+    ports:
+      - "8001:8000"
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - sales
+      - inventory
+volumes:
+  postgres_data:
