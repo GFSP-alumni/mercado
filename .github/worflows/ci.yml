@@ -44,3 +44,14 @@ jobs:
             --cov=services/inventory \
             --cov=services/sales \
             --cov-report=term-missing
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Compilar frontend React
+        working-directory: frontend
+        run: |
+          npm install
+          npm run build
